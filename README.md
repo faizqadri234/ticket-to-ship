@@ -49,6 +49,35 @@ recent runs, and explains the failure.
 - Test builds are debug-signed with a throwaway key. Your release keys never touch CI.
 - Secrets never pass through Claude: you enter them in your own terminal.
 
+## What this plugin runs, sends and fetches
+The plugin itself is Markdown skills, templates and one shell script. It has no hooks, no MCP
+servers, no telemetry, and it sends nothing to the plugin's author.
+
+**In Claude Code on your machine**
+- `/ticket-to-ship:setup` reads your repository, writes the workflow files, the check script and
+  Claude's rules prompt, and runs local checks: your check command, `grep`, `bash -n`, and a YAML
+  parse with `ruby` or `actionlint`. It commits and pushes only when you say so.
+- `/ticket-to-ship:doctor` only reads. It uses `git` and the GitHub CLI (`gh secret list`, which
+  shows secret names only, `gh run list/view`, and `gh api` for repo settings).
+
+**`setup-secrets.sh`, which you run yourself**
+- Reads tokens from hidden prompts and stores them as GitHub Actions secrets with `gh secret set`.
+  Nothing is written to disk or printed.
+- Tests them first. It calls Jira `GET /rest/api/2/myself`, Slack `auth.test` and
+  `chat.postMessage` (one test DM to you), and GitHub `POST /repos/{repo}/dispatches` with the
+  event `ticket-to-ship-ping`, which no workflow listens to.
+- With your confirmation, it turns on "Allow GitHub Actions to create pull requests"
+  (`PUT /repos/{repo}/actions/permissions/workflow`).
+
+**The installed workflows, on GitHub-hosted runners**
+- Fetch: the triggering Jira ticket (`/rest/api/2/issue/{key}`), the Claude Code CLI from npm
+  (`@anthropic-ai/claude-code`), the GitHub Actions they use (`actions/checkout`,
+  `actions/upload-artifact`, and others), and your project's own toolchain.
+- Send: the ticket text and your code to Anthropic, through Claude Code using your own token.
+  Comments and status changes go to your Jira, direct messages to your Slack user, and a branch
+  and pull request plus a build artifact to your GitHub repository.
+- Nothing goes anywhere else.
+
 ## Costs
 - **Claude:** uses your Claude subscription (Pro/Max) through `claude setup-token`, so there's no
   per-ticket bill. An Anthropic API key works too.
