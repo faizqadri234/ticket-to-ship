@@ -1,7 +1,7 @@
 # Slack: api.slack.com/apps → Create New App → From a manifest → pick the workspace → paste this.
 # Then: Install to Workspace → copy the Bot User OAuth Token (xoxb-…) → GitHub secret SLACK_BOT_TOKEN.
 display_information:
-  name: Ticket to PR
+  name: Ticket to Ship
   description: Direct messages you when Claude starts a ticket, opens a pull request or finishes a build.
   background_color: "#1f2937"
 features:
@@ -10,7 +10,7 @@ features:
     messages_tab_enabled: true
     messages_tab_read_only_enabled: true
   bot_user:
-    display_name: Ticket to PR
+    display_name: Ticket to Ship
     always_online: false
 oauth_config:
   scopes:

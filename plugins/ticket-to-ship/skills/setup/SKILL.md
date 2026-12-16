@@ -1,10 +1,10 @@
 ---
 name: setup
-description: Install the ticket-to-pr pipeline in the current repository. A Jira ticket with a label triggers Claude Code on a GitHub Actions runner, which opens a pull request; a test build follows and its link arrives by Slack DM. Use when the user asks to set up ticket-to-pr, the Jira/Claude/GitHub/Slack automation, or "automatic fixes from Jira tickets".
+description: Install the ticket-to-ship pipeline in the current repository. A Jira ticket with a label triggers Claude Code on a GitHub Actions runner, which opens a pull request; a test build follows and its link arrives by Slack DM. Use when the user asks to set up ticket-to-ship, the Jira/Claude/GitHub/Slack automation, or "automatic fixes from Jira tickets".
 argument-hint: "[jira-project-key] [label]"
 ---
 
-# ticket-to-pr setup
+# ticket-to-ship setup
 
 You install a proven pipeline into the user's repo and keep the developer's own work as small as
 possible. These files sit next to this SKILL.md:
@@ -98,7 +98,7 @@ A human tests and merges. Nothing merges by itself.
    2FA to the user.
 8. **First run**: suggest a small test ticket ("Change the text on the About screen to …") and
    say which DMs to expect: started, then build ready with the PR (or no changes, or failed). Then
-   suggest `/ticket-to-pr:doctor` if anything stays silent.
+   suggest `/ticket-to-ship:doctor` if anything stays silent.
 
 ## Gotchas the templates already handle (keep them)
 - `jq '.is_error // true'` is wrong, because `//` treats `false` as missing. The template uses an

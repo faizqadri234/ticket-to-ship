@@ -1,10 +1,10 @@
 ---
 name: doctor
-description: Check a ticket-to-pr installation and explain what is broken. Covers the workflow files, the secret names, the GitHub Actions settings, recent runs and their errors. Use when tickets don't trigger anything, Slack stays silent, or a ticket-to-pr run fails.
+description: Check a ticket-to-ship installation and explain what is broken. Covers the workflow files, the secret names, the GitHub Actions settings, recent runs and their errors. Use when tickets don't trigger anything, Slack stays silent, or a ticket-to-ship run fails.
 argument-hint: "[ticket-key]"
 ---
 
-# ticket-to-pr doctor
+# ticket-to-ship doctor
 
 Diagnose and explain; change nothing without the user's OK. Never print, request or handle secret
 values. Only check secret *names*.

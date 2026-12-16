@@ -1,4 +1,4 @@
-# ticket-to-pr
+# ticket-to-ship
 
 **Write a Jira ticket. Get a pull request and a test build in Slack.**
 
@@ -17,12 +17,12 @@ You review and merge. Nothing merges by itself.
 ## Install
 In Claude Code:
 ```
-/plugin marketplace add faizqadri234/ticket-to-pr
-/plugin install ticket-to-pr@ticket-to-pr
+/plugin marketplace add faizqadri234/ticket-to-ship
+/plugin install ticket-to-ship@ticket-to-ship
 ```
 Then, in your app's repo:
 ```
-/ticket-to-pr:setup
+/ticket-to-ship:setup
 ```
 Claude reads your repo (stack, build, tests), writes the workflows and a check script for it,
 validates them, and gives you a short checklist. Your part takes about 10 minutes:
@@ -36,7 +36,7 @@ validates them, and gives you a short checklist. Your part takes about 10 minute
    setup gives you the exact URL, headers and body). If you're signed in to Jira in a browser
    Claude can control, Claude can build the rule for you; you paste the token.
 
-Something not working? Run `/ticket-to-pr:doctor`. It checks files, secret names, settings and
+Something not working? Run `/ticket-to-ship:doctor`. It checks files, secret names, settings and
 recent runs, and explains the failure.
 
 ## Security, by design
@@ -60,7 +60,7 @@ Any stack that builds on an Ubuntu GitHub runner: Node and web, Android (Gradle)
 Native (Android), Python, Go, game engines with headless export, and more. iOS device builds need
 a macOS runner and signing, which is out of scope for the free version.
 
-## ticket-to-pr Pro
+## ticket-to-ship Pro
 Adds more agents to the same pipeline:
 - **Triage agent:** asks for clarification in a Jira comment instead of guessing.
 - **Review agent:** a second Claude reviews every PR before you do.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ticket-to-pr: store the pipeline's secrets in GitHub, checking each one first.
+# ticket-to-ship: store the pipeline's secrets in GitHub, checking each one first.
 #
 # Run it YOURSELF in a terminal (not through an AI assistant): it asks for tokens with hidden input,
 # tests them against Jira / Slack / GitHub, and saves them with `gh secret set`. Nothing is written
@@ -20,7 +20,7 @@ gh auth status >/dev/null 2>&1 || die "gh is not logged in: run  gh auth login"
 REPO="${1:-$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)}"
 [ -n "$REPO" ] || die "Could not tell which repo: pass it, e.g.  setup-secrets.sh owner/repo"
 gh repo view "$REPO" >/dev/null 2>&1 || die "No access to $REPO"
-bold "Setting up ticket-to-pr secrets for $REPO"
+bold "Setting up ticket-to-ship secrets for $REPO"
 EXISTING="$(gh secret list --repo "$REPO" --json name -q '.[].name' 2>/dev/null || true)"
 
 ask() {  # ask VAR "prompt" hidden(0/1)
@@ -80,7 +80,7 @@ if ! keep SLACK_USER_ID; then
   while :; do ask SUSER "SLACK_USER_ID (U…)" 0; [[ "$SUSER" =~ ^[UW][A-Z0-9]+$ ]] && break; bad "Member IDs look like U01ABCDE2FG"; done
   if [ -n "$STOKEN" ]; then
     r=$(curl -sS -H "Authorization: Bearer $STOKEN" -H "Content-Type: application/json; charset=utf-8" \
-        --data "$(jq -n --arg c "$SUSER" '{channel:$c,text:":wave: ticket-to-pr is connected. You will get your ticket updates here."}')" \
+        --data "$(jq -n --arg c "$SUSER" '{channel:$c,text:":wave: ticket-to-ship is connected. You will get your ticket updates here."}')" \
         https://slack.com/api/chat.postMessage)
     [ "$(jq -r .ok <<<"$r")" = true ] && ok "Test DM sent: check Slack" || bad "Test DM failed: $(jq -r .error <<<"$r")"
   fi
@@ -108,7 +108,7 @@ if [[ "$a" =~ ^[Yy] ]]; then
   ask PAT "Fine-grained token (hidden, not saved)" 1
   code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $PAT" \
     -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" \
-    "https://api.github.com/repos/$REPO/dispatches" -d '{"event_type":"ticket-to-pr-ping"}')
+    "https://api.github.com/repos/$REPO/dispatches" -d '{"event_type":"ticket-to-ship-ping"}')
   unset PAT
   [ "$code" = 204 ] && ok "It can start workflows in $REPO. Paste it into the Jira rule's Authorization header." \
                     || bad "GitHub answered $code: check the repository access and Contents: Read and write"
