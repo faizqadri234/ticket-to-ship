@@ -1,3 +1,16 @@
+# `.github/claude/fix-prompt.md`
+
+Claude's rules on the runner. Write the block below to `.github/claude/fix-prompt.md` and fill in the placeholders with this project's details.
+
+| Placeholder | Replace with |
+|---|---|
+| `__APP_NAME__` | the app's name |
+| `__ONE_LINE_DESCRIPTION__` | what the app is, in one line |
+| `__PROTECTED_PATHS_IN_WORDS__` | the protected paths, in words |
+| `__PROJECT_SPECIFIC_RULES__` | project rules: style, where strings and assets live, what can't be done on a Linux runner |
+| `__CHECK_CMD__` | the check command |
+
+```markdown
 You are fixing one Jira ticket in **__APP_NAME__**, __ONE_LINE_DESCRIPTION__ (e.g. "a Flutter
 shopping app for Android and iOS"). The ticket is in `.ticket/ticket.md`. Read it first, then
 `README.md` (and `CLAUDE.md` if there is one) for the project layout.
@@ -24,3 +37,4 @@ words, in Markdown:
 1. **What changed**: one to four bullets.
 2. **How to test**: the exact screens and taps (or requests) to try.
 3. **Follow-ups**: anything you could not do here. Omit if none.
+```

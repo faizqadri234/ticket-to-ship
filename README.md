@@ -30,8 +30,8 @@ validates them, and gives you a short checklist. Your part takes about 10 minute
 1. **Slack:** create the app from the bundled manifest (one paste) and click *Install*.
 2. **Tokens:** run `claude setup-token`, create a Jira API token, and create a GitHub
    fine-grained token (this repo only, Contents: read and write).
-3. **One script:** `setup-secrets.sh` asks for each token with hidden input, tests it against
-   Jira, Slack and GitHub, and stores it as a GitHub secret. It also sends you a test DM.
+3. **Secrets:** you run `gh secret set <NAME>` six times and paste each value at its hidden
+   prompt. Claude gives you the exact list.
 4. **Jira rule:** *Work item created* → *Labels contains claude-fix* → *Send web request* (the
    setup gives you the exact URL, headers and body). If you're signed in to Jira in a browser
    Claude can control, Claude can build the rule for you; you paste the token.
@@ -47,11 +47,12 @@ recent runs, and explains the failure.
   workflow re-checks the project and label in Jira.
 - Edits to protected paths (`.github/`, the check script, signing, payments) fail the run.
 - Test builds are debug-signed with a throwaway key. Your release keys never touch CI.
-- Secrets never pass through Claude: you enter them in your own terminal.
+- Secrets never pass through Claude: you enter them in your own terminal with `gh secret set`.
 
 ## What this plugin runs, sends and fetches
-The plugin itself is Markdown skills, templates and one shell script. It has no hooks, no MCP
-servers, no telemetry, and it sends nothing to the plugin's author.
+The plugin itself is Markdown only: two skills, reference specs that Claude turns into files in
+your repo, and a Slack app manifest. It contains no scripts, hooks or MCP servers, has no
+telemetry, and sends nothing to the plugin's author.
 
 **In Claude Code on your machine**
 - `/ticket-to-ship:setup` reads your repository, writes the workflow files, the check script and
@@ -60,22 +61,21 @@ servers, no telemetry, and it sends nothing to the plugin's author.
 - `/ticket-to-ship:doctor` only reads. It uses `git` and the GitHub CLI (`gh secret list`, which
   shows secret names only, `gh run list/view`, and `gh api` for repo settings).
 
-**`setup-secrets.sh`, which you run yourself**
-- Reads tokens from hidden prompts and stores them as GitHub Actions secrets with `gh secret set`.
-  Nothing is written to disk or printed.
-- Tests them first. It calls Jira `GET /rest/api/2/myself`, Slack `auth.test` and
-  `chat.postMessage` (one test DM to you), and GitHub `POST /repos/{repo}/dispatches` with the
-  event `ticket-to-ship-ping`, which no workflow listens to.
-- With your confirmation, it turns on "Allow GitHub Actions to create pull requests"
-  (`PUT /repos/{repo}/actions/permissions/workflow`).
+- With your OK, setup turns on "Allow GitHub Actions to create pull requests"
+  (`gh api -X PUT repos/{repo}/actions/permissions/workflow`). You enter the secrets yourself with
+  `gh secret set`. Claude never sees them.
 
 **The installed workflows, on GitHub-hosted runners**
-- Fetch: the triggering Jira ticket (`/rest/api/2/issue/{key}`), the Claude Code CLI from npm
-  (`@anthropic-ai/claude-code`), the GitHub Actions they use (`actions/checkout`,
-  `actions/upload-artifact`, and others), and your project's own toolchain.
+- Fetch: the triggering Jira ticket from your Jira site (the `JIRA_BASE_URL` secret), the Claude
+  Code CLI from npm (`@anthropic-ai/claude-code`), the GitHub Actions they use
+  (`actions/checkout`, `actions/upload-artifact`, `slackapi/slack-github-action`), and your
+  project's own toolchain.
 - Send: the ticket text and your code to Anthropic, through Claude Code using your own token.
-  Comments and status changes go to your Jira, direct messages to your Slack user, and a branch
-  and pull request plus a build artifact to your GitHub repository.
+  Comments and status changes go to your Jira site. Direct messages go to your Slack user,
+  through Slack's official GitHub Action. A branch, a pull request (pushed with `gh`) and a
+  build artifact go to your GitHub repository.
+- Each token is used only with its own service: Jira with Jira, Slack with Slack, GitHub with
+  GitHub, Claude with Anthropic.
 - Nothing goes anywhere else.
 
 ## Costs

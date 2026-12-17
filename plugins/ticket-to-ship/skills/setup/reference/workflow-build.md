@@ -1,16 +1,23 @@
+# `.github/workflows/build.yml`
+
+The optional test-build workflow. Write it to `.github/workflows/build.yml`, or merge its `workflow_call` inputs and the message/Slack/Jira steps into an existing build workflow.
+
+| Placeholder | Replace with |
+|---|---|
+| `__APP_NAME__` | the app's name as shown in Slack |
+| `__DEFAULT_BRANCH__` | the default branch, e.g. `main` |
+| `__CHECK_CMD__` | the check command, e.g. `tools/ci_check.sh` |
+| `__ARTIFACT_PATH__` | the file the build produces, e.g. `build/app-debug.apk` |
+| `__ARTIFACT_EXT__` | its extension, e.g. `apk` |
+| `# __TOOLCHAIN_SETUP__` | the toolchain steps, as in the fix workflow |
+| `# __BUILD_STEPS__` | the debug/test build steps (never release signing keys) |
+
+```yaml
 name: Build
 
 # Builds a test artifact, uploads it to the workflow run and DMs the download link on Slack
 # (and comments it on the Jira ticket when there is one).
 # Runs on pushes to the default branch, on pull requests, by hand, and from claude-fix.yml.
-#
-# Placeholders (replace all of them, then delete this block):
-#   __APP_NAME__         shown in Slack, e.g. "My App"
-#   __DEFAULT_BRANCH__   e.g. main
-#   __CHECK_CMD__        e.g. tools/ci_check.sh
-#   __ARTIFACT_PATH__    the file the build produces, e.g. build/app-debug.apk
-#   __ARTIFACT_EXT__     its extension, e.g. apk
-#   # __TOOLCHAIN_SETUP__ / # __BUILD_STEPS__   the project's setup and build steps
 on:
   push:
     branches: [__DEFAULT_BRANCH__]
@@ -45,8 +52,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-      SLACK_USER_ID: ${{ secrets.SLACK_USER_ID }}
       JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
       JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
       JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
@@ -85,26 +90,49 @@ jobs:
           retention-days: 14
           compression-level: 0
 
-      - name: Send the link
+      - name: Write the message
+        id: msg
         env:
           URL: ${{ steps.upload.outputs.artifact-url }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
           EVENT: ${{ github.event_name }}
         run: |
-          source .github/scripts/notify.sh
           sha=$(git rev-parse --short HEAD)
           if [ -n "$JIRA_KEY" ]; then what="*${JIRA_KEY}*: ${TITLE}"
           elif [ "$EVENT" = "push" ]; then what="*__DEFAULT_BRANCH__* @ \`${sha}\`: $(echo "$COMMIT_MSG" | head -1)"
           else what="\`${sha}\` (${EVENT})"; fi
-          msg=":white_check_mark: *__APP_NAME__ build ready*"$'\n'"${what}"
-          [ -n "$PR_URL" ] && msg+=$'\n'"Pull request: ${PR_URL}"
-          msg+=$'\n'"Download (sign in to GitHub, kept 14 days): ${URL}"
-          slack_dm "$msg"
-          [ -n "$JIRA_KEY" ] && jira_comment "$JIRA_KEY" "Test build is ready: [Download|${URL}] (GitHub sign-in needed, kept 14 days)." || true
+          text=":white_check_mark: *__APP_NAME__ build ready*"$'\n'"${what}"
+          [ -n "$PR_URL" ] && text+=$'\n'"Pull request: ${PR_URL}"
+          text+=$'\n'"Download (sign in to GitHub, kept 14 days): ${URL}"
+          d="EOF_$(openssl rand -hex 8)"
+          { echo "text<<$d"; echo "$text"; echo "$d"; } >> "$GITHUB_OUTPUT"
+          if [ -n "$JIRA_KEY" ]; then
+            source .github/scripts/jira.sh
+            jira_comment "$JIRA_KEY" "Test build is ready: [Download|${URL}] (GitHub sign-in needed, kept 14 days)."
+          fi
 
-      - name: Report failure
-        if: failure()
+      - name: "Slack: build ready"
+        uses: slackapi/slack-github-action@v4.1.0
+        continue-on-error: true
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            {"channel": ${{ toJSON(secrets.SLACK_USER_ID) }}, "text": ${{ toJSON(steps.msg.outputs.text) }}}
+
+      - name: Report failure to Jira
+        if: failure() && inputs.jira_key != ''
         run: |
-          source .github/scripts/notify.sh
-          slack_dm ":x: *__APP_NAME__ build failed* ${JIRA_KEY:+(${JIRA_KEY})}"$'\n'"${RUN_URL}"
-          [ -n "$JIRA_KEY" ] && jira_comment "$JIRA_KEY" "Build failed: [see the run|${RUN_URL}]" || true
+          source .github/scripts/jira.sh
+          jira_comment "$JIRA_KEY" "Build failed: [see the run|${RUN_URL}]"
+
+      - name: "Slack: build failed"
+        if: failure()
+        uses: slackapi/slack-github-action@v4.1.0
+        continue-on-error: true
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            {"channel": ${{ toJSON(secrets.SLACK_USER_ID) }}, "text": ${{ toJSON(format(':x: *__APP_NAME__ build failed* {0} · {1}', inputs.jira_key, env.RUN_URL)) }}}
+```

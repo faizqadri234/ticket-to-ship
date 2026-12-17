@@ -1,17 +1,23 @@
+# `.github/workflows/claude-fix.yml`
+
+The fix workflow. Write it to `.github/workflows/claude-fix.yml` in the user's repository, replacing every placeholder. Keep the security properties described in SKILL.md.
+
+| Placeholder | Replace with |
+|---|---|
+| `__JIRA_PROJECT__` | the Jira project key, e.g. `APP` |
+| `__LABEL__` | the trigger label, e.g. `claude-fix` |
+| `__DEFAULT_BRANCH__` | the default branch, e.g. `main` |
+| `__CHECK_CMD__` | the check command, e.g. `tools/ci_check.sh` |
+| `__PROTECTED_RE__` | an extended regex of paths Claude must not change, e.g. `^(\.github/|tools/ci_check\.sh|signing/)` |
+| `# __TOOLCHAIN_SETUP__` | the steps that install the project's toolchain, with caching |
+
+```yaml
 name: Claude fixes a Jira ticket
 
 # Started by the Jira Automation rule "Send to Claude" (a __JIRA_PROJECT__ ticket created with the
 # label __LABEL__). Claude Code edits the code on this runner, the check command must pass, then the
-# workflow opens a pull request and (optionally) builds a test artifact via build.yml.
+# workflow opens a pull request and (optionally) builds a test artifact with build.yml.
 # Nothing is merged automatically: a person reviews and merges the PR.
-#
-# Placeholders (replace all of them, then delete this block):
-#   __JIRA_PROJECT__   Jira project key, e.g. APP
-#   __LABEL__          trigger label, e.g. claude-fix
-#   __DEFAULT_BRANCH__ e.g. main
-#   __CHECK_CMD__      the one command Claude may run, e.g. tools/ci_check.sh
-#   __PROTECTED_RE__   regex of paths Claude must not change, e.g. ^(\.github/|ci/|tools/ci_check\.sh|signing/)
-#   # __TOOLCHAIN_SETUP__   steps that install the project's toolchain (node, java, flutter…)
 on:
   repository_dispatch:
     types: [jira-ticket]
@@ -38,8 +44,6 @@ jobs:
       JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
       JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
       JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
-      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-      SLACK_USER_ID: ${{ secrets.SLACK_USER_ID }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
@@ -51,8 +55,8 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$KEY" =~ ^__JIRA_PROJECT__-[0-9]+$ ]] || { echo "::error::Unexpected ticket key '$KEY'"; exit 1; }
-          curl -fsS -u "$JIRA_EMAIL:$JIRA_API_TOKEN" \
-            "${JIRA_BASE_URL%/}/rest/api/2/issue/$KEY?fields=summary,description,labels,project" > "$RUNNER_TEMP/issue.json"
+          source .github/scripts/jira.sh
+          jira_get "$KEY" "summary,description,labels,project" > "$RUNNER_TEMP/issue.json"
           # Re-check in Jira itself: the dispatch payload alone is not trusted.
           jq -e '.fields.project.key == "__JIRA_PROJECT__" and (.fields.labels | index("__LABEL__"))' "$RUNNER_TEMP/issue.json" >/dev/null \
             || { echo "::error::$KEY is not a __JIRA_PROJECT__ ticket with the __LABEL__ label"; exit 1; }
@@ -65,17 +69,22 @@ jobs:
           echo "TITLE<<$d" >> "$GITHUB_ENV"; echo "$title" >> "$GITHUB_ENV"; echo "$d" >> "$GITHUB_ENV"
           cat .ticket/ticket.md
 
-      - name: Tell Jira and Slack that Claude started
+      - name: Mark the ticket as started
         run: |
-          source .github/scripts/notify.sh
+          source .github/scripts/jira.sh
           jira_move "$KEY" "In Progress"
           jira_comment "$KEY" "Claude is working on this. [Follow the run|${RUN_URL}]"
-          slack_dm ":robot_face: Claude started *${KEY}*: ${TITLE}"$'\n'"${RUN_URL}"
+
+      - name: "Slack: started"
+        uses: slackapi/slack-github-action@v4.1.0
+        continue-on-error: true
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            {"channel": ${{ toJSON(secrets.SLACK_USER_ID) }}, "text": ${{ toJSON(format(':robot_face: Claude started *{0}*: {1} · {2}', env.KEY, steps.ticket.outputs.title, env.RUN_URL)) }}}
 
       # __TOOLCHAIN_SETUP__
-      # e.g.  - uses: actions/setup-node@v4
-      #         with: { node-version: 20, cache: npm }
-      #       - run: npm ci
 
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code
@@ -86,7 +95,6 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           JIRA_API_TOKEN: ""
           JIRA_EMAIL: ""
-          SLACK_BOT_TOKEN: ""
         run: |
           set -o pipefail
           # Tokens copied from a terminal can pick up line breaks or spaces; strip them.
@@ -125,9 +133,18 @@ jobs:
       - name: No changes
         if: steps.changes.outputs.changed == 'false'
         run: |
-          source .github/scripts/notify.sh
+          source .github/scripts/jira.sh
           jira_comment "$KEY" "Claude made no changes. Its notes:"$'\n\n'"$(cat "$RUNNER_TEMP/summary.md")"
-          slack_dm ":speech_balloon: Claude made no changes for *${KEY}*. Its notes are on the ticket."$'\n'"${RUN_URL}"
+
+      - name: "Slack: no changes"
+        if: steps.changes.outputs.changed == 'false'
+        uses: slackapi/slack-github-action@v4.1.0
+        continue-on-error: true
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            {"channel": ${{ toJSON(secrets.SLACK_USER_ID) }}, "text": ${{ toJSON(format(':speech_balloon: Claude made no changes for *{0}*. Its notes are on the ticket. {1}', env.KEY, env.RUN_URL)) }}}
 
       - name: Commit, push and open a pull request
         id: pr
@@ -149,31 +166,41 @@ jobs:
 
           Co-Authored-By: Claude <noreply@anthropic.com>
           EOF
-          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/$branch"
+          gh auth setup-git          # git uses the gh credential helper for this push only
+          git push -f origin "HEAD:refs/heads/$branch"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
           { cat "$RUNNER_TEMP/summary.md"; echo; echo "---"; echo "Jira: ${JIRA_BASE_URL%/}/browse/$KEY · [Claude's run]($RUN_URL)"; } > "$RUNNER_TEMP/pr.md"
           url=$(gh pr list --head "$branch" --state open --json url -q '.[0].url' || true)
           if [ -z "$url" ]; then
             url=$(gh pr create --base __DEFAULT_BRANCH__ --head "$branch" --title "$KEY: $TITLE" --body-file "$RUNNER_TEMP/pr.md") || {
               echo "::warning::Could not open a PR (enable 'Allow GitHub Actions to create and approve pull requests' in Settings > Actions > General). Linking the branch instead."
-              url="https://github.com/${REPO}/compare/__DEFAULT_BRANCH__...${branch}?expand=1"
+              url="${{ github.server_url }}/${REPO}/compare/__DEFAULT_BRANCH__...${branch}?expand=1"
             }
           fi
           echo "pr_url=$url" >> "$GITHUB_OUTPUT"
-          source .github/scripts/notify.sh
+          source .github/scripts/jira.sh
           jira_comment "$KEY" "Claude's fix is ready for review: ${url}"$'\n\n'"$(cat "$RUNNER_TEMP/summary.md")"
           jira_move "$KEY" "In Review"
-          # Without a build job, tell Slack here instead:  slack_dm ":white_check_mark: *${KEY}* PR ready: ${url}"
 
-      - name: Report failure
+      - name: Report failure to Jira
         if: failure()
         run: |
-          source .github/scripts/notify.sh
+          source .github/scripts/jira.sh
           jira_comment "$KEY" "Claude could not finish this ticket. [See the run|${RUN_URL}]"
-          slack_dm ":x: Claude could not finish *${KEY}*"$'\n'"${RUN_URL}"
 
-  # Optional: build a test artifact (APK, IPA, web preview…) from Claude's branch and DM the link.
-  # Delete this job if the project has nothing to build; then uncomment the slack_dm line above.
+      - name: "Slack: failed"
+        if: failure()
+        uses: slackapi/slack-github-action@v4.1.0
+        continue-on-error: true
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            {"channel": ${{ toJSON(secrets.SLACK_USER_ID) }}, "text": ${{ toJSON(format(':x: Claude could not finish *{0}* · {1}', env.KEY, env.RUN_URL)) }}}
+
+  # Optional: build a test artifact from Claude's branch and DM the link (build.yml).
+  # Without a build, delete this job; the PR link is then in Jira, and you can add a
+  # "Slack: PR ready" step after the PR step, like the ones above.
   build:
     needs: fix
     if: needs.fix.outputs.branch != ''
@@ -186,3 +213,4 @@ jobs:
       title: ${{ needs.fix.outputs.title }}
       pr_url: ${{ needs.fix.outputs.pr_url }}
     secrets: inherit
+```
