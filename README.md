@@ -78,6 +78,8 @@ telemetry, and sends nothing to the plugin's author.
   GitHub, Claude with Anthropic.
 - Nothing goes anywhere else.
 
+Full privacy policy: [PRIVACY.md](PRIVACY.md) (also at https://faizqadri234.github.io/ticket-to-ship/privacy.html).
+
 ## Costs
 - **Claude:** uses your Claude subscription (Pro/Max) through `claude setup-token`, so there's no
   per-ticket bill. An Anthropic API key works too.
