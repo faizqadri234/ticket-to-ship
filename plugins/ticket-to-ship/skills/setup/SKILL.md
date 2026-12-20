@@ -19,6 +19,7 @@ Next to this SKILL.md:
   | `workflow-agent-{ba,dev,qa,review}.md` | `.github/workflows/agent-*.yml` |
   | `workflow-build.md` | `.github/workflows/build.yml` |
   | `workflow-release-notes.md`, `workflow-pm-report.md`, `workflow-selftest.md` | the three manual or scheduled workflows |
+  | `helpers-board.md`, `workflow-board.md` | `.github/scripts/board.py`, `.github/workflows/board.yml` (the dashboard) |
   | `prompt-{ba,dev,qa,review,release,pm}.md` | `.github/claude/*.md` |
   | `check-script.md` | `tools/ci_check.sh` |
 - `assets/slack-app-manifest.yml`: the Slack app in one paste.
@@ -62,7 +63,9 @@ A person tests and merges. Nothing merges by itself. flow.mode: dev-only skips B
    - the Jira project key and the label (default `claude-fix`), or take them from `$ARGUMENTS`;
    - the test build they want (APK, web build, other, or none);
    - full pipeline (BA → Dev → QA → Review) or Dev only;
-   - the weekly PM report in Slack: yes or no.
+   - the weekly PM report in Slack: yes or no;
+   - the dashboard (a pinned *ticket-to-ship board* issue): yes or no. On a **public** repository
+     say that the issue is public too, so anyone can see ticket titles and what's waiting.
 2. **Inspect the repo**: stack, build and test commands, test folders and file naming, default
    branch (`git symbolic-ref refs/remotes/origin/HEAD`), existing workflows, README and CLAUDE.md,
    and the GitHub `owner/repo` (`git remote get-url origin`).
@@ -87,6 +90,8 @@ A person tests and merges. Nothing merges by itself. flow.mode: dev-only skips B
      build, delete those lines, the upload step and the Jira and Slack build steps, and set
      `build.enabled: false`.
    - No weekly report: delete the `schedule:` lines in `pm-report.yml` (it stays runnable by hand).
+   - No dashboard: skip `board.py` and `board.yml`. With it, leave its schedule commented out
+     unless the user wants a regular refresh (each run costs Actions minutes on private repos).
    - If the repo already has a build workflow, merge into it rather than adding a second one; it
      still needs the `workflow_call` trigger with the same inputs and the `artifact_url` output.
    - Make `.github/scripts/*.sh` and the check script executable (`chmod +x`, then
@@ -95,7 +100,8 @@ A person tests and merges. Nothing merges by itself. flow.mode: dev-only skips B
    - `grep -rn '__[A-Z_]*__' .github tools` finds nothing.
    - Every workflow parses: `actionlint` if installed, otherwise
      `for f in .github/workflows/*.yml .github/actions/*/action.yml .github/ticket-to-ship.yml; do ruby -ryaml -e 'YAML.load_file(ARGV[0])' "$f" && echo "$f ok"; done`.
-   - `bash -n` passes for both scripts, and the check command passes.
+   - `bash -n` passes for both scripts, `python3 -m py_compile .github/scripts/board.py` passes,
+     and the check command passes.
 7. **Commit and push** after the user's OK. The workflows must be on the default branch, because
    `repository_dispatch` only runs workflows from there.
 8. **Accounts**: the only part the user does. Give one numbered checklist with real values:
@@ -152,7 +158,8 @@ A person tests and merges. Nothing merges by itself. flow.mode: dev-only skips B
 10. **First run**: suggest a vague ticket (to see the BA ask a question) and a clear small one
     (size S, builds straight away). Say what to expect: the spec or question in Jira, then a PR
     with QA's report and the review, a test build, and one Slack summary. If anything stays
-    silent, suggest `/ticket-to-ship:doctor`.
+    silent, suggest `/ticket-to-ship:doctor`. With the dashboard, run `gh workflow run board.yml`
+    once to create the pinned board issue, and mention `/ticket-to-ship:status` for a live view.
 
 ## Gotchas the specs already handle (keep them)
 - `jq '.is_error // true'` is wrong, because `//` treats `false` as missing. The helpers use an

@@ -14,7 +14,7 @@ Jira ticket + label
   → pull request → review agent comments → test build (APK, web build, …)
   → one summary in Jira, on the PR and in Slack
 You test and merge. Nothing merges by itself.
-Also: release notes on demand, and a weekly PM status report in Slack.
+Also: release notes on demand, a weekly PM status report in Slack, and a live dashboard.
 ```
 
 ## Install
@@ -42,6 +42,14 @@ script for it, validates them, and gives you a short checklist. Your part takes 
    Slack message.
 
 Something not working? Run `/ticket-to-ship:doctor`.
+
+## Dashboard
+- **Board issue:** a pinned GitHub issue, *ticket-to-ship board*, kept up to date by a small
+  workflow (no AI) whenever a ticket run starts or finishes: 🙋 needs you, ⚙️ running now (with
+  the agent and model), 📋 waiting, ❌ failed, ✅ done this week. It's as private as your
+  repository, and works on your phone.
+- **`/ticket-to-ship:status`** in Claude Code: the same board with live job details, and a visual
+  HTML version on your computer (`/ticket-to-ship:status html`).
 
 ## Settings
 Everything lives in one file in your repo, `.github/ticket-to-ship.yml`:
@@ -89,7 +97,7 @@ servers. Their instructions ship with the plugin (`skills/setup/reference/prompt
 plugin itself never starts Claude with permission prompts turned off.
 
 ## What this plugin runs, sends and fetches
-The plugin itself is Markdown only: two skills, reference specs that Claude turns into files in
+The plugin itself is Markdown only: three skills, reference specs that Claude turns into files in
 your repo, and a Slack app manifest. It contains no scripts, hooks or MCP servers, has no
 telemetry, and sends nothing to the plugin's author.
 
@@ -100,6 +108,8 @@ telemetry, and sends nothing to the plugin's author.
   it turns on "Allow GitHub Actions to create pull requests"
   (`gh api -X PUT repos/{repo}/actions/permissions/workflow`) and runs the self-test workflow
   (`gh workflow run`).
+- `/ticket-to-ship:status` only reads: the board issue and live runs, with `gh`; the optional
+  HTML page is written to a temporary folder on your computer.
 - `/ticket-to-ship:doctor` only reads. It uses `git` and the GitHub CLI (`gh secret list`, which
   shows secret names only, `gh run list/view`, and `gh api` for repo settings).
 
@@ -112,7 +122,7 @@ telemetry, and sends nothing to the plugin's author.
 - Send: the ticket text and your code to Anthropic, through Claude Code using your own token.
   Specs, questions, comments, labels and status changes go to your Jira site. Messages go to your
   Slack user or channel, through Slack's official GitHub Action. A branch, a pull request with
-  comments, build artifacts and draft releases go to your GitHub repository.
+  comments, build artifacts, draft releases and the board issue go to your GitHub repository.
 - Each token is used only with its own service: Jira with Jira, Slack with Slack, GitHub with
   GitHub, Claude with Anthropic.
 - Nothing goes anywhere else.

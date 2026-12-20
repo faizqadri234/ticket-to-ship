@@ -9,8 +9,8 @@
   "plugins": [
     {
       "name": "ticket-to-ship",
-      "description": "Jira ticket → BA, Dev, QA and review agents on GitHub Actions → pull request → test build → Slack. Guided setup and a health check.",
-      "version": "0.3.0",
+      "description": "Jira ticket → BA, Dev, QA and review agents on GitHub Actions → pull request → test build → Slack. Guided setup, a live dashboard and a health check.",
+      "version": "0.4.0",
       "author": {
         "name": "Muhammad Faiz",
         "url": "https://github.com/faizqadri234"
@@ -28,7 +28,8 @@
         "ci",
         "agents",
         "qa",
-        "code-review"
+        "code-review",
+        "dashboard"
       ]
     }
   ]

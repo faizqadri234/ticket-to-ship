@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (2026-12-20)
+- **Dashboard:** a pinned *ticket-to-ship board* issue, updated by a new `board.yml` workflow (no AI) whenever a ticket run starts or finishes: needs you, running now (agent and model), waiting, failed, done this week.
+- **`/ticket-to-ship:status`:** the board in Claude Code with live job details, and an optional HTML page on your computer.
+- Ticket runs are named `<KEY> · <stage>`, and each agent job shows its model, e.g. `Dev (sonnet)`.
+
 ## 0.3.0 (2026-12-20)
 - **Agent pipeline:** BA (spec with acceptance criteria, size and risk, or one question in Jira), Dev, QA (tests per criterion, test files only, one automatic rework), review, plus release notes on demand and a weekly PM report in Slack.
 - Stages driven by Jira statuses: refine on create or answer, build on "Ready for Dev"; small tickets can skip the approval gate.

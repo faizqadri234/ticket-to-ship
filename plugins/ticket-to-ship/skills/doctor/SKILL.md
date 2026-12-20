@@ -17,6 +17,7 @@ skipped and how to install it (`brew install gh`, then `gh auth login`).
    `.github/actions/slack/action.yml`, `.github/workflows/ticket.yml`, `agent-ba.yml`,
    `agent-dev.yml`, `agent-qa.yml`, `agent-review.yml`, `build.yml`, the prompts in
    `.github/claude/`, and the scripts named in `commands.check` and `commands.test` (executable).
+   With the dashboard: `.github/scripts/board.py` and `.github/workflows/board.yml`.
    `grep -rn '__[A-Z_]*__' .github tools` must find nothing. An old install has
    `claude-fix.yml` instead: offer to re-run `/ticket-to-ship:setup`.
 2. **Self-test**: suggest `gh workflow run selftest.yml` and read its log. It checks the Claude
@@ -48,6 +49,7 @@ skipped and how to install it (`brew install gh`, then `gh auth login`).
    | `Could not open the pull request` | Turn on the Actions PR permission (check 5). |
    | A Slack step warning (`invalid_auth`, `channel_not_found`, `not_in_channel`) | Wrong bot token or member ID, or the app isn't installed or invited to the channel. Slack never fails a run. |
    | `No '<status>' transition` | Informational: the board has no such status or move. |
+   | Board issue never appears or stays old (`board.yml` runs) | `board.yml` must be on the default branch; `workflow_run` names the workflow `ticket-to-ship`. Run it by hand once. "Resource not accessible" means the workflow lacks `issues: write`. |
 8. **Ticket** (if `$ARGUMENTS` names one): find its runs (`gh run list --workflow ticket.yml`,
    matching the run title or logs), and say which stage and job it stopped in.
 

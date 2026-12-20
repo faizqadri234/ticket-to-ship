@@ -384,6 +384,7 @@ Each milestone ends with a real run on a demo repo (a small throwaway app + a Ji
 | M5 | Review + release notes ported to the new structure | Verdict on the PR; draft release created |
 | M6 | PM weekly report | Report in Slack with stuck tickets |
 | M7 | Setup/doctor/README/privacy updates, directory compliance check, demo video/GIF | Fresh repo set up end to end in under 15 minutes |
+| M8 | Dashboard: board issue (View 1) and `/ticket-to-ship:status` (View 2), see §15 | The board shows running agents with models, and what needs a person |
 
 ---
 
@@ -395,3 +396,46 @@ Each milestone ends with a real run on a demo repo (a small throwaway app + a Ji
 4. **`/rework` PR comments (proposed):** v1.1, after M7.
 5. **Demo repo stack (proposed):** a small Node/TypeScript web app. It has the fastest CI,
    real tests, and a web build as the test artifact.
+
+---
+
+## 15. Dashboard (M8)
+
+One place to see the whole pipeline: which ticket is where, which agent and model is running,
+which workflow runs are active, and **where a person is needed**.
+
+**Privacy first.** Ticket titles and PR links are private. GitHub Pages sites are public on most
+plans, so the dashboard lives where the repository's own access rules apply.
+
+**Data.** No new state store. Everything is derived on demand from what already exists:
+- Jira: tickets with the label (status, labels such as `needs-info` and `size-*`, last update).
+- GitHub Actions: `ticket.yml` runs. Each run is named `<KEY> · <stage>` (`run-name`), and each
+  agent job carries its model in its name, e.g. `Dev (sonnet)`, so a run's in-progress job says
+  which agent and model is working.
+- Pull requests on `claude/<KEY>` branches (open, draft, merged).
+
+`.github/scripts/board.py` (Python standard library only, no AI) turns these into one
+`board.json` and renders it as Markdown or a self-contained HTML page.
+
+**Where a person is needed** (rules, in this order):
+| Signal | Shown as |
+|---|---|
+| `needs-info` label | Answer the BA's question in Jira |
+| Status *Refining* with a `size-*` label and no run active | Review the spec, then move to *Ready for Dev* |
+| Latest run failed and no open PR | Run failed: open the run |
+| Open draft PR | QA failed: look at the PR and decide |
+| Open PR (not draft) | Test the build and merge |
+
+**View 1: the board issue.** `board.yml` rewrites one pinned issue, *ticket-to-ship board*, with
+sections 🙋 Needs you · ⚙️ Running now · 📋 Waiting · ✅ Done this week · ❌ Failed, plus the
+data as a hidden JSON comment. It runs when a `ticket.yml` run starts or finishes
+(`workflow_run`), by hand, and on an optional schedule (`notify.board_schedule`, default off,
+to save Actions minutes). No AI, no secrets beyond Jira's.
+
+**View 2: `/ticket-to-ship:status`.** A skill. Claude reads the board issue's JSON, adds live
+job details with `gh`, and shows the board in the conversation; on request it renders the HTML
+page with `board.py` locally and opens it. It can ask `board.yml` to refresh first.
+
+**View 3 (later, optional):** a GitHub Pages page from the same `board.json`, offered only for
+public repositories, with a privacy warning.
+

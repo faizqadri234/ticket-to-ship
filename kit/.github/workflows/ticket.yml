@@ -1,4 +1,5 @@
 name: ticket-to-ship
+run-name: "${{ github.event.client_payload.key || inputs.key }} · ${{ github.event.client_payload.stage || inputs.stage || 'refine' }}"
 
 # Entry point. A Jira Automation rule sends a repository_dispatch:
 #   {"event_type": "jira-ticket", "client_payload": {"key": "APP-12", "stage": "refine" | "build"}}
@@ -29,6 +30,7 @@ env:
 jobs:
   # ── Read the ticket, check it may be worked on, decide what runs ─────────────────────────
   read:
+    name: "Read ticket"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -170,6 +172,7 @@ jobs:
 
   # ── refine stage ─────────────────────────────────────────────────────────────────────────
   ba:
+    name: "BA (${{ needs.read.outputs.ba_model }})"
     needs: read
     if: needs.read.outputs.go == 'true' && needs.read.outputs.run_ba == 'true'
     uses: ./.github/workflows/agent-ba.yml
@@ -182,6 +185,7 @@ jobs:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   after_ba:
+    name: "Post spec or question"
     needs: [read, ba]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -251,6 +255,7 @@ jobs:
 
   # ── build stage ──────────────────────────────────────────────────────────────────────────
   dev:
+    name: "Dev (${{ needs.read.outputs.run_build == 'true' && needs.read.outputs.dev_model || needs.after_ba.outputs.dev_model }})"
     needs: [read, after_ba]
     if: >-
       !cancelled() && needs.read.outputs.go == 'true' &&
@@ -265,6 +270,7 @@ jobs:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   dev_escalate:
+    name: "Dev retry (${{ needs.read.outputs.escalate_model }})"
     needs: [read, dev]
     if: >-
       !cancelled() && needs.dev.result == 'success' &&
@@ -281,6 +287,7 @@ jobs:
 
   # Decide which Dev result to use; stop early on "no changes" or a check that still fails.
   gate:
+    name: "Check result"
     needs: [read, dev, dev_escalate]
     if: ${{ !cancelled() && needs.dev.result == 'success' }}
     runs-on: ubuntu-latest
@@ -351,6 +358,7 @@ jobs:
           text: ":information_source: Claude made no changes for *${{ env.KEY }}* (notes are on the ticket) · ${{ env.RUN_URL }}"
 
   qa:
+    name: "QA (${{ needs.read.outputs.qa_model }})"
     needs: [read, after_ba, gate]
     if: ${{ !cancelled() && needs.gate.outputs.outcome == 'ok' && needs.read.outputs.mode == 'adlc' }}
     uses: ./.github/workflows/agent-qa.yml
@@ -365,6 +373,7 @@ jobs:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   dev_rework:
+    name: "Dev rework (${{ needs.read.outputs.run_build == 'true' && needs.read.outputs.dev_model || needs.after_ba.outputs.dev_model }})"
     needs: [read, after_ba, gate, qa]
     if: ${{ !cancelled() && needs.qa.result == 'success' && needs.qa.outputs.result == 'FAIL' && needs.read.outputs.max_rework == '1' }}
     uses: ./.github/workflows/agent-dev.yml
@@ -379,6 +388,7 @@ jobs:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   qa_recheck:
+    name: "QA recheck (${{ needs.read.outputs.qa_model }})"
     needs: [read, after_ba, gate, dev_rework]
     if: ${{ !cancelled() && needs.dev_rework.result == 'success' && needs.dev_rework.outputs.check_passed == 'true' }}
     uses: ./.github/workflows/agent-qa.yml
@@ -394,6 +404,7 @@ jobs:
 
   # ── Push the branch and open (or update) the pull request. No AI here. ──────────────────
   publish:
+    name: "Pull request"
     needs: [read, gate, qa, dev_rework, qa_recheck]
     if: ${{ !cancelled() && needs.gate.outputs.outcome == 'ok' }}
     runs-on: ubuntu-latest
@@ -510,6 +521,7 @@ jobs:
           done
 
   review:
+    name: "Review (${{ needs.read.outputs.review_model }})"
     needs: [read, publish]
     if: ${{ !cancelled() && needs.publish.result == 'success' && needs.read.outputs.mode == 'adlc' }}
     uses: ./.github/workflows/agent-review.yml
@@ -521,6 +533,7 @@ jobs:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   build:
+    name: "Test build"
     needs: [read, publish]
     if: ${{ !cancelled() && needs.publish.result == 'success' && needs.read.outputs.build_enabled == 'true' }}
     uses: ./.github/workflows/build.yml
@@ -532,6 +545,7 @@ jobs:
 
   # ── One summary in Jira, on the PR and in Slack ──────────────────────────────────────────
   finish:
+    name: "Summary"
     needs: [read, publish, review, build]
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-latest
@@ -586,6 +600,7 @@ jobs:
 
   # ── Anything failed: tell Jira and Slack once ────────────────────────────────────────────
   failed:
+    name: "Report failure"
     needs: [read, ba, after_ba, dev, dev_escalate, gate, qa, dev_rework, qa_recheck, publish, review, build, finish]
     if: ${{ failure() }}
     runs-on: ubuntu-latest

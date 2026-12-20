@@ -14,7 +14,7 @@ also covers the GitHub Actions workflows the plugin helps you install in your ow
   **your** Jira and Slack workspaces, with **your** credentials.
 
 ## 2. What the plugin does on your computer
-When you run `/ticket-to-ship:setup` or `/ticket-to-ship:doctor`, Claude Code, with the
+When you run `/ticket-to-ship:setup`, `/ticket-to-ship:doctor` or `/ticket-to-ship:status`, Claude Code, with the
 permissions you grant it:
 - reads files in your repository and writes the workflow files, the agent prompts, the config,
   the helper scripts and the check script;
@@ -39,6 +39,7 @@ workflows:
 | Specs, questions, labels, status changes, comments with run and PR links | The workflow | Your Jira site | To show progress on the ticket |
 | Short status messages with links, and the weekly report | The workflow | Your own Slack user (direct message) or the channel you configure, through Slack's official GitHub Action | To notify you |
 | Branch, pull request with QA and review comments, build artifact, draft release | The workflow | Your GitHub repository | For you to review and test |
+| Ticket keys, titles, statuses and links, in one pinned board issue (if you turn on the dashboard) | Your Jira site and GitHub repository | Your GitHub repository | To show the pipeline's progress in one place |
 
 Each credential is used only with its own service: the Jira token with your Jira site, the Slack
 token with Slack, the GitHub token with GitHub, and the Claude token with Anthropic. Nothing is
