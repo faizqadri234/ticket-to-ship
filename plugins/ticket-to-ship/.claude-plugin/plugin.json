@@ -1,6 +1,6 @@
 {
   "name": "ticket-to-ship",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Jira ticket → Claude Code fixes it on a GitHub Actions runner → pull request → test build → Slack DM. Guided setup (/ticket-to-ship:setup) and a health check (/ticket-to-ship:doctor).",
   "author": { "name": "Muhammad Faiz", "url": "https://github.com/faizqadri234" },
   "homepage": "https://github.com/faizqadri234/ticket-to-ship",

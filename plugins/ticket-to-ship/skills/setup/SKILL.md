@@ -41,6 +41,10 @@ A human tests and merges. Nothing merges by itself.
     Slack's official action.
 
   Keep all of this.
+- **The runner's Claude command stays exactly as tight as the spec**: `--allowedTools` lists only
+  `Read,Edit,Write,Glob,Grep` and the check command by its exact path. Never add a permission
+  mode, `--dangerously-skip-permissions`, bare `Bash`, wildcards (`:*`), settings, hooks or MCP
+  servers to it, and never widen the list to make a ticket succeed.
 - The check script, `.github/`, signing/keystore files and anything about money, ads or payments
   go in the protected-path regex.
 - Test builds are debug/test-signed only. Never wire release signing keys into this pipeline.
@@ -56,7 +60,12 @@ A human tests and merges. Nothing merges by itself.
 3. **Write the check command** from `reference/check-script.md`: real lint, tests and compile
    for this stack, printing `ALL CHECKS PASSED`. If tests are thin, add a minimal smoke check (it
    builds, the app or module loads). Run it locally until it passes.
-4. **Write the other files** from `reference/`, replacing every placeholder in each table:
+4. **Get approval for the runner's Claude command.** Before writing `claude-fix.yml`, show the
+   user the exact `claude -p … --allowedTools "…" --disallowedTools "WebFetch,WebSearch"` lines
+   from the spec, with the check command filled in. Explain in one sentence that this second
+   Claude Code runs on GitHub's runner for each labelled ticket, and can only read and edit files
+   in the checkout and run that one command. Continue only after they approve.
+5. **Write the other files** from `reference/`, replacing every placeholder in each table:
    - This includes the commented `# __TOOLCHAIN_SETUP__` and `# __BUILD_STEPS__` lines. Use real
      setup actions with caching: `actions/setup-node` + `npm ci`, `actions/setup-java` + Gradle
      cache, `subosito/flutter-action`, and so on. The fix job needs the same toolchain, because
@@ -64,14 +73,14 @@ A human tests and merges. Nothing merges by itself.
    - Make `.github/scripts/jira.sh` and the check script executable.
    - Without a test build, skip `build.yml` and delete the `build` job in `claude-fix.yml`.
    - If the repo already has a build workflow, extend it instead of adding a second one.
-5. **Validate**:
+6. **Validate**:
    - `grep -rn '__[A-Z_]*__' .github tools` finds nothing, including placeholders in comments.
    - The workflows parse: `actionlint` if installed, otherwise
      `for f in .github/workflows/*.yml; do ruby -ryaml -e 'YAML.load_file(ARGV[0])' "$f" && echo "$f ok"; done`.
    - `bash -n .github/scripts/jira.sh` passes, and the check command passes.
-6. **Commit and push** after the user's OK. The workflows must be on the default branch, because
+7. **Commit and push** after the user's OK. The workflows must be on the default branch, because
    `repository_dispatch` only runs workflows from there.
-7. **Accounts**: the only part the user does. Give them one numbered checklist with their real
+8. **Accounts**: the only part the user does. Give them one numbered checklist with their real
    values filled in:
    1. **Slack**: api.slack.com/apps → *Create New App → From a manifest* → paste
       `assets/slack-app-manifest.yml` → *Install to Workspace* (the user clicks Allow). Note the
@@ -111,7 +120,7 @@ A human tests and merges. Nothing merges by itself.
    to**, you may do the non-secret clicks yourself: create the Slack app from the manifest,
    create the label, and build the Jira rule, leaving the Authorization value for them. Ask
    before each account or settings change. Leave Allow/OAuth screens, logins and 2FA to the user.
-8. **First run**: suggest a small test ticket ("Change the text on the About screen to …") and
+9. **First run**: suggest a small test ticket ("Change the text on the About screen to …") and
    say which DMs to expect: started, then build ready with the PR (or no changes, or failed). If
    anything stays silent, suggest `/ticket-to-ship:doctor`.
 

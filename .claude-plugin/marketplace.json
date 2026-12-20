@@ -10,7 +10,7 @@
     {
       "name": "ticket-to-ship",
       "description": "Jira ticket → Claude Code fixes it on a GitHub Actions runner → pull request → test build → Slack DM. Guided setup and a health check.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "author": { "name": "Muhammad Faiz", "url": "https://github.com/faizqadri234" },
       "source": "./plugins/ticket-to-ship",
       "category": "productivity",

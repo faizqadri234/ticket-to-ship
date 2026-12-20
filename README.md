@@ -49,6 +49,22 @@ recent runs, and explains the failure.
 - Test builds are debug-signed with a throwaway key. Your release keys never touch CI.
 - Secrets never pass through Claude: you enter them in your own terminal with `gh secret set`.
 
+## The second Claude Code on the runner
+The installed workflow starts Claude Code on GitHub's runner, once for each labelled ticket. Setup
+shows you this command and asks for your approval before writing it:
+
+```
+claude -p "$(cat .github/claude/fix-prompt.md)" \
+  --allowedTools "Read,Edit,Write,Glob,Grep,Bash(tools/ci_check.sh),Bash(./tools/ci_check.sh)" \
+  --disallowedTools "WebFetch,WebSearch" --max-turns 80 --output-format json
+```
+
+It can read, search and edit files in the repository checkout, and run your one check command by
+its exact path. It has no other shell commands, no web access, no changed permission mode, and no
+extra settings, hooks or MCP servers. Its instructions ship with the plugin
+(`skills/setup/reference/fix-prompt.md`), and the workflow refuses any change to protected paths.
+The plugin itself never starts Claude with permission prompts turned off.
+
 ## What this plugin runs, sends and fetches
 The plugin itself is Markdown only: two skills, reference specs that Claude turns into files in
 your repo, and a Slack app manifest. It contains no scripts, hooks or MCP servers, has no

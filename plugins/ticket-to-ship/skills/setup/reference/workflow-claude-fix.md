@@ -100,9 +100,10 @@ jobs:
           # Tokens copied from a terminal can pick up line breaks or spaces; strip them.
           CLAUDE_CODE_OAUTH_TOKEN="$(printf '%s' "$CLAUDE_CODE_OAUTH_TOKEN" | tr -d '[:space:]')"
           export CLAUDE_CODE_OAUTH_TOKEN
+          # The only tools: read/search/edit files in this checkout, and run the one check command
+          # exactly (no arguments, no other program). No web access, no permission-mode change.
           claude -p "$(cat .github/claude/fix-prompt.md)" \
-            --permission-mode default \
-            --allowedTools "Read,Edit,Write,Glob,Grep,TodoWrite,Bash(__CHECK_CMD__),Bash(__CHECK_CMD__:*),Bash(./__CHECK_CMD__),Bash(./__CHECK_CMD__:*)" \
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(__CHECK_CMD__),Bash(./__CHECK_CMD__)" \
             --disallowedTools "WebFetch,WebSearch" \
             --max-turns 80 \
             --output-format json > "$RUNNER_TEMP/claude.json" || true
