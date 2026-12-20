@@ -42,9 +42,9 @@ A human tests and merges. Nothing merges by itself.
 
   Keep all of this.
 - **The runner's Claude command stays exactly as tight as the spec**: `--allowedTools` lists only
-  `Read,Edit,Write,Glob,Grep` and the check command by its exact path. Never add a permission
-  mode, `--dangerously-skip-permissions`, bare `Bash`, wildcards (`:*`), settings, hooks or MCP
-  servers to it, and never widen the list to make a ticket succeed.
+  `Read,Edit,Write,Glob,Grep` and the check command by its exact path. Never add flags that
+  change the permission mode or skip permission prompts, unrestricted shell access, wildcard
+  grants, settings, hooks or MCP servers to it, and never widen the list to make a ticket succeed.
 - The check script, `.github/`, signing/keystore files and anything about money, ads or payments
   go in the protected-path regex.
 - Test builds are debug/test-signed only. Never wire release signing keys into this pipeline.

@@ -101,7 +101,7 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN="$(printf '%s' "$CLAUDE_CODE_OAUTH_TOKEN" | tr -d '[:space:]')"
           export CLAUDE_CODE_OAUTH_TOKEN
           # The only tools: read/search/edit files in this checkout, and run the one check command
-          # exactly (no arguments, no other program). No web access, no permission-mode change.
+          # exactly (no arguments, no other program). No web access.
           claude -p "$(cat .github/claude/fix-prompt.md)" \
             --allowedTools "Read,Edit,Write,Glob,Grep,Bash(__CHECK_CMD__),Bash(./__CHECK_CMD__)" \
             --disallowedTools "WebFetch,WebSearch" \
