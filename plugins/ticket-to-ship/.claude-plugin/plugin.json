@@ -1,10 +1,23 @@
 {
   "name": "ticket-to-ship",
-  "version": "0.2.1",
-  "description": "Jira ticket → Claude Code fixes it on a GitHub Actions runner → pull request → test build → Slack DM. Guided setup (/ticket-to-ship:setup) and a health check (/ticket-to-ship:doctor).",
-  "author": { "name": "Muhammad Faiz", "url": "https://github.com/faizqadri234" },
+  "version": "0.3.0",
+  "description": "Jira ticket → BA, Dev, QA and review agents on GitHub Actions → pull request → test build → Slack. Guided setup (/ticket-to-ship:setup) and a health check (/ticket-to-ship:doctor).",
+  "author": {
+    "name": "Muhammad Faiz",
+    "url": "https://github.com/faizqadri234"
+  },
   "homepage": "https://github.com/faizqadri234/ticket-to-ship",
   "repository": "https://github.com/faizqadri234/ticket-to-ship",
   "license": "MIT",
-  "keywords": ["jira", "github-actions", "slack", "automation", "pull-request", "ci"]
+  "keywords": [
+    "jira",
+    "github-actions",
+    "slack",
+    "automation",
+    "pull-request",
+    "ci",
+    "agents",
+    "qa",
+    "code-review"
+  ]
 }

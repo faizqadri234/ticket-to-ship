@@ -1,138 +1,97 @@
 # `.github/workflows/build.yml`
 
-The optional test-build workflow. Write it to `.github/workflows/build.yml`, or merge its `workflow_call` inputs and the message/Slack/Jira steps into an existing build workflow.
+The check and test build. Called by `ticket.yml`, and also runs on pushes, pull requests and by hand. Fill in the toolchain and build steps for this stack.
 
 | Placeholder | Replace with |
 |---|---|
-| `__APP_NAME__` | the app's name as shown in Slack |
-| `__DEFAULT_BRANCH__` | the default branch, e.g. `main` |
-| `__CHECK_CMD__` | the check command, e.g. `tools/ci_check.sh` |
-| `__ARTIFACT_PATH__` | the file the build produces, e.g. `build/app-debug.apk` |
-| `__ARTIFACT_EXT__` | its extension, e.g. `apk` |
-| `# __TOOLCHAIN_SETUP__` | the toolchain steps, as in the fix workflow |
-| `# __BUILD_STEPS__` | the debug/test build steps (never release signing keys) |
+| `__DEFAULT_BRANCH__` | The default branch, e.g. `main`. |
+| `# __TOOLCHAIN_SETUP__` | Steps that install the language toolchain (e.g. `actions/setup-node@v4` + `npm ci`). Same in every file that has it. |
+| `# __BUILD_STEPS__` | Steps that make the test build, producing `build.artifact`. |
 
-```yaml
-name: Build
+Write everything inside the fence below to `.github/workflows/build.yml`, exactly.
 
-# Builds a test artifact, uploads it to the workflow run and DMs the download link on Slack
-# (and comments it on the Jira ticket when there is one).
-# Runs on pushes to the default branch, on pull requests, by hand, and from claude-fix.yml.
+````yaml
+name: build
+
+# Runs the check and makes a test build. Called by ticket.yml for each pull request it opens,
+# and also runs on its own for pushes to the default branch, pull requests and by hand.
 on:
   push:
-    branches: [__DEFAULT_BRANCH__]
-    # Do not rebuild for automation-only or docs-only pushes.
-    paths-ignore: ["**.md", "docs/**", ".github/**", "__CHECK_CMD__"]
+    branches: ["__DEFAULT_BRANCH__"]
+    paths-ignore: ["**.md", "docs/**", ".github/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
   workflow_call:
     inputs:
-      ref:
-        type: string
-        required: true
-      jira_key:
-        type: string
-        default: ""
-      title:
-        type: string
-        default: ""
-      pr_url:
-        type: string
-        default: ""
+      ref: { type: string, required: true }
+      jira_key: { type: string, default: "" }
+      notify: { type: boolean, default: true }
+    outputs:
+      artifact_url: { value: "${{ jobs.build.outputs.artifact_url }}" }
 
 permissions:
   contents: read
-
-concurrency:
-  group: build-${{ inputs.ref || github.ref }}
-  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      artifact_url: ${{ steps.upload.outputs.artifact-url }}
     env:
-      JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
-      JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
-      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
-      JIRA_KEY: ${{ inputs.jira_key }}
-      TITLE: ${{ inputs.title }}
-      PR_URL: ${{ inputs.pr_url || github.event.pull_request.html_url }}
+      KEY: ${{ inputs.jira_key || '' }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
 
       # __TOOLCHAIN_SETUP__
 
       - name: Check
-        run: __CHECK_CMD__
+        run: |
+          source .github/scripts/t2s.sh
+          CHECK=$(cfg '.commands.check')
+          safe_cmd_path "$CHECK" || { echo "::error::commands.check '$CHECK' is not an executable script"; exit 1; }
+          "./${CHECK#./}"
 
-      # __BUILD_STEPS__   must produce __ARTIFACT_PATH__ (debug/test-signed only: never real signing keys)
+      # __BUILD_STEPS__
 
       - name: Name the artifact
+        id: name
         run: |
-          set -euo pipefail
-          test -s "__ARTIFACT_PATH__" || { echo "::error::No artifact produced"; exit 1; }
-          label="${JIRA_KEY:-$(git rev-parse --short HEAD)}"
-          name="$(echo "__APP_NAME__" | tr -cd '[:alnum:]')-${label}"
-          mkdir -p dist && cp "__ARTIFACT_PATH__" "dist/${name}.__ARTIFACT_EXT__"
-          echo "ARTIFACT_NAME=${name}" >> "$GITHUB_ENV"
+          source .github/scripts/t2s.sh
+          app=$(cfg '.app_name' app | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//')
+          echo "name=${app}-${KEY:-build}-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "path=$(cfg '.build.artifact')" >> "$GITHUB_OUTPUT"
 
-      - name: Upload
+      - name: Upload the test build
         id: upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
-          name: ${{ env.ARTIFACT_NAME }}
-          path: dist/${{ env.ARTIFACT_NAME }}.__ARTIFACT_EXT__
+          name: ${{ steps.name.outputs.name }}
+          path: ${{ steps.name.outputs.path }}
+          if-no-files-found: error
           retention-days: 14
-          compression-level: 0
 
-      - name: Write the message
-        id: msg
+      - name: "Jira: test build ready"
+        if: inputs.notify && env.KEY != ''
         env:
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
           URL: ${{ steps.upload.outputs.artifact-url }}
-          COMMIT_MSG: ${{ github.event.head_commit.message }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          sha=$(git rev-parse --short HEAD)
-          if [ -n "$JIRA_KEY" ]; then what="*${JIRA_KEY}*: ${TITLE}"
-          elif [ "$EVENT" = "push" ]; then what="*__DEFAULT_BRANCH__* @ \`${sha}\`: $(echo "$COMMIT_MSG" | head -1)"
-          else what="\`${sha}\` (${EVENT})"; fi
-          text=":white_check_mark: *__APP_NAME__ build ready*"$'\n'"${what}"
-          [ -n "$PR_URL" ] && text+=$'\n'"Pull request: ${PR_URL}"
-          text+=$'\n'"Download (sign in to GitHub, kept 14 days): ${URL}"
-          d="EOF_$(openssl rand -hex 8)"
-          { echo "text<<$d"; echo "$text"; echo "$d"; } >> "$GITHUB_OUTPUT"
-          if [ -n "$JIRA_KEY" ]; then
-            source .github/scripts/jira.sh
-            jira_comment "$JIRA_KEY" "Test build is ready: [Download|${URL}] (GitHub sign-in needed, kept 14 days)."
-          fi
-
-      - name: "Slack: build ready"
-        uses: slackapi/slack-github-action@v4.1.0
-        continue-on-error: true
-        with:
-          method: chat.postMessage
-          token: ${{ secrets.SLACK_BOT_TOKEN }}
-          payload: |
-            {"channel": ${{ toJSON(secrets.SLACK_USER_ID) }}, "text": ${{ toJSON(steps.msg.outputs.text) }}}
-
-      - name: Report failure to Jira
-        if: failure() && inputs.jira_key != ''
         run: |
           source .github/scripts/jira.sh
-          jira_comment "$JIRA_KEY" "Build failed: [see the run|${RUN_URL}]"
+          jira_comment "$KEY" "📦 Test build ready: [download|$URL] (kept 14 days)"
 
-      - name: "Slack: build failed"
-        if: failure()
-        uses: slackapi/slack-github-action@v4.1.0
-        continue-on-error: true
+      - name: "Slack: build ready"
+        if: inputs.notify && env.KEY != ''
+        uses: ./.github/actions/slack
         with:
-          method: chat.postMessage
           token: ${{ secrets.SLACK_BOT_TOKEN }}
-          payload: |
-            {"channel": ${{ toJSON(secrets.SLACK_USER_ID) }}, "text": ${{ toJSON(format(':x: *__APP_NAME__ build failed* {0} · {1}', inputs.jira_key, env.RUN_URL)) }}}
-```
+          user: ${{ secrets.SLACK_USER_ID }}
+          text: ":package: Test build ready for *${{ env.KEY }}* · ${{ steps.upload.outputs.artifact-url }}"
+````
